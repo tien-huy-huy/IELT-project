@@ -36,7 +36,8 @@ export default function App() {
           
           <Route path="/exam/:attemptId" element={<ExamPage />} />
           <Route path="/result/:attemptId" element={<ResultPage />} />
-            <Route path="/review/:attemptId" element={<ReviewPage />} />
+          <Route path="/review/:attemptId" element={<ReviewPage />} />
+          <Route path="/history" element={<HistoryPage />} />
 
           {/* 2. Middleware cho khách: Nếu ĐÃ có token trong Cookie thì đá vào /account */}
           <Route element={<GuestRoute />}>
@@ -57,7 +58,7 @@ export default function App() {
             <Route path="/account/change-password" element={<ChangePasswordPage />} />
 
             {/* Các trang làm bài, xem điểm, lịch sử thi IELTS */}
-            <Route path="/history" element={<HistoryPage />} />
+            {/* <Route path="/history" element={<HistoryPage />} /> */}
             {/* <Route path="/exam/:attemptId" element={<ExamPage />} /> */}
             {/* <Route path="/result/:attemptId" element={<ResultPage />} />
             <Route path="/review/:attemptId" element={<ReviewPage />} /> */}

@@ -15,24 +15,29 @@ export default function TestListPage() {
         { label: "Tất cả các kỹ năng", icon: Grid2X2 },
         { label: "Listening", icon: Headphones },
         { label: "Reading", icon: BookOpen },
-        { label: "Writting", icon: PenLine },
+        { label: "Writing", icon: PenLine },
         { label: "Speaking", icon: Mic }
     ];
     const [selectedSkill, setSelectedSkill] = useState("Tất cả các kỹ năng");
 
     const [isOpen, setIsOpen] = useState(false);
     
-    const exams = Array.from({length: 40}, (_, index)=>({
-        id: index + 1,
-        collection: "IELTS Collection 1",
-        name: `Listening Test ${index + 1}`,
-        duration: "40 phút",
-        people: "35678",
-        comment: "406",
-        parts: 4,
-        questions: 40,
-        tags: ["#IELTS Academic", "#Listening"]
-    }))
+    const skillNames = ["Listening", "Reading", "Writing", "Speaking"];
+    const exams = Array.from({ length: 40 }, (_, index) => {
+        const skill = skillNames[Math.floor(index / 10)];
+        return {
+            id: index + 1,
+            collection: "IELTS Collection 1",
+            name: `${skill} Test ${index - Math.floor(index / 10) * 10 + 1}`,
+            skill,
+            duration: skill === "Speaking" ? "15 phút" : skill === "Writing" ? "60 phút" : "40 phút",
+            people: "35678",
+            comment: "406",
+            parts: skill === "Listening" ? 4 : skill === "Speaking" ? 3 : 3,
+            questions: skill === "Speaking" ? 3 : 40,
+            tags: ["#IELTS Academic", `#${skill}`]
+        };
+    });
     type Exam = {
         id: number;
         collection: string;
@@ -40,6 +45,7 @@ export default function TestListPage() {
         duration: string;
         people: string;
         comment: string;
+        skill: string;
         parts: number;
         questions: number;
         tags: string[];
@@ -50,8 +56,14 @@ export default function TestListPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const handleSearch = ()=>{
         setSearchQuery(searchTerm.trim());
+        setCurrentPage(1);
     }
-    const filterExams = exams.filter((exam)=>exam.name.toLowerCase().includes(searchQuery.toLowerCase()));
+    const filteredExams = exams.filter((exam) => {
+        const matchesSearch = exam.name.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSkill =
+            selectedSkill === "Tất cả các kỹ năng" || exam.skill === selectedSkill;
+        return matchesSearch && matchesSkill;
+    });
 
     const handleOpenPopup = (exam : Exam) => {
         setSelectedExam(exam);
@@ -59,12 +71,17 @@ export default function TestListPage() {
         };
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 12;
-    const totalPages = Math.ceil(exams.length / itemsPerPage);
+    const totalPages = Math.max(1, Math.ceil(filteredExams.length / itemsPerPage));
     const startIndex = (currentPage - 1) * itemsPerPage;
-    const currentExams = exams.slice(
+    const currentExams = filteredExams.slice(
         startIndex,
         startIndex + itemsPerPage
     );
+
+    const changeSkill = (skill: string) => {
+        setSelectedSkill(skill);
+        setCurrentPage(1);
+    };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -82,7 +99,7 @@ export default function TestListPage() {
                     key={label}
                     type="button"
                     className={`flex items-center justify-center gap-2 px-4 py-3 sm:px-4 text-sm border rounded-2xl cursor-pointer ${selectedSkill === label ? "bg-[#062962] text-white" : "border-gray-500 hover:bg-[#062962] hover:text-white"}`}
-                    onClick={()=> setSelectedSkill(label)}
+                    onClick={() => changeSkill(label)}
                     >
                     <Icon size={20} />
                     {label}
@@ -120,7 +137,10 @@ export default function TestListPage() {
         
         
       </div>
-      <p className="pt-2 text-sm text-gray-500">Hiển thị 8 trong 32 đề thi</p>
+      <p className="pt-2 text-sm text-gray-500">
+        Hiển thị {filteredExams.length === 0 ? 0 : startIndex + 1}–
+        {Math.min(startIndex + itemsPerPage, filteredExams.length)} trong {filteredExams.length} đề thi
+      </p>
 
       <div className="py-5 sm:py-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
         {currentExams.map((exam) => (

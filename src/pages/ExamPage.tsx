@@ -1,11 +1,21 @@
 
 import { useEffect, useState } from "react";
 import { Highlighter, NotebookPen } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 export default function ExamPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { attemptId } = useParams();
+  const selectedExam = (location.state as {
+    selectedExam?: {
+      name?: string;
+      skill?: string;
+      collection?: string;
+    };
+  } | null)?.selectedExam;
+  const examSkill = selectedExam?.skill ?? "Reading";
+  const examTitle = `${selectedExam?.collection ?? "IELTS Collection 1"} ${selectedExam?.name ?? "Reading Test 1"}`;
 
   const parts = [
     "Part 1: Câu 1–13",
@@ -69,6 +79,8 @@ const handleSubmit = () => {
       answers,
       textAnswer,
       elapsedSeconds: 60 * 60 - remainingSeconds,
+      examSkill,
+      examTitle,
     },
   });
 };
@@ -100,10 +112,10 @@ const handleSubmit = () => {
         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-gray-800">
-              IELTS Collection 1 Reading Test 1
+              {examTitle}
             </h1>
             <p className="text-sm text-gray-500 mt-2">
-              IELTS Academic · Reading · 3 phần thi · 40 câu hỏi · 60 phút
+              IELTS Academic · {examSkill} · 3 phần thi · 40 câu hỏi · 60 phút
             </p>
           </div>
 

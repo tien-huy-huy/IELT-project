@@ -4,6 +4,7 @@ type Exam = {
     id: number;
     collection: string;
     name: string;
+    skill: string;
     duration: string;
     people: string;
     comment: string;
@@ -45,7 +46,7 @@ export default function TestDetailPage({ isOpen, selectedExam, onClose }: TestDe
                 
                 <div className="border-b">
                     <h4 className="pt-3 font-bold">{selectedExam.collection} {selectedExam.name}</h4>
-                    <p className="pb-3 text-sm text-gray-500">IELTS Academic - Reading - {selectedExam.parts} phần thi - {selectedExam.questions} câu hỏi</p>
+                    <p className="pb-3 text-sm text-gray-500">IELTS Academic - {selectedExam.skill} - {selectedExam.parts} phần thi - {selectedExam.questions} câu hỏi</p>
                 </div>
                 <div className="py-3">
                     <h6 className="font-bold">1. Chọn phần thi bạn muốn luyện tập: </h6>

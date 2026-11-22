@@ -1,23 +1,37 @@
-import { ArrowLeft, Check, Clock3, RotateCcw, X } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft, Check, Eye, RotateCcw, X } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router-dom";
 
 export default function ResultPage() {
   const location = useLocation();
+  const { attemptId } = useParams();
   const examState = location.state as
     | {
         answers?: Record<number, string>;
         textAnswer?: string;
         elapsedSeconds?: number;
+        examSkill?: string;
+        examTitle?: string;
       }
     | null;
   const submittedAnswers = examState?.answers ?? {};
   const elapsedSeconds = examState?.elapsedSeconds ?? 0;
+  const examSkill = examState?.examSkill ?? "Reading";
+  const examTitle = examState?.examTitle ?? "IELTS Collection 1 Reading Test 1";
 
   const formatElapsedTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
+
+  const questionContent = [
+    "The first green roof in the study was installed in 1998.",
+    "Installing a green roof costs less than installing a conventional roof.",
+    "All buildings in the city can support a green roof.",
+    "Green roofs can reduce the noise entering a building.",
+    "Green roofs never need additional water.",
+    "The city introduced financial support for green roofs in 2009.",
+  ];
 
   const questions = [
     { id: 1, correct: "TRUE" },
@@ -31,6 +45,7 @@ export default function ResultPage() {
     return {
       ...question,
       answer: answer ?? "Chưa trả lời",
+      content: questionContent[question.id - 1],
       status: answer === question.correct ? "correct" : "wrong",
     };
   });
@@ -67,7 +82,7 @@ export default function ResultPage() {
           <div>
             <p className="text-sm text-gray-500">Kết quả bài thi</p>
             <h1 className="mt-1 text-xl font-bold text-gray-800 sm:text-2xl">
-              IELTS Collection 1 Reading Test 1
+              {examTitle}
             </h1>
           </div>
 
@@ -105,20 +120,9 @@ export default function ResultPage() {
           </div>
         </div>
 
-        <div className="mb-5 flex gap-2 overflow-x-auto border-b border-gray-200">
-          {["Tổng quan", "Xem đáp án", "Phân tích"].map((tab, index) => (
-            <button
-              key={tab}
-              className={`whitespace-nowrap px-4 py-3 text-sm ${
-                index === 1
-                  ? "border-b-2 border-[#062962] font-semibold text-[#062962]"
-                  : "text-gray-500"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        {/* <div className="pt-2">
+          <h3>Đáp án</h3>
+        </div> */}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
           <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
@@ -154,22 +158,67 @@ export default function ResultPage() {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-800">
-                        Câu {question.id}. Nội dung câu hỏi trong bài đọc
+                        Câu {question.id}. {question.content}
                       </p>
-                      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                         <div className="rounded-lg bg-gray-50 px-3 py-2">
                           <span className="text-gray-500">Bạn chọn:</span>{" "}
                           <strong>{question.answer}</strong>
                         </div>
-                        <div className="rounded-lg bg-green-50 px-3 py-2">
-                          <span className="text-gray-500">Đáp án đúng:</span>{" "}
-                          <strong className="text-green-700">{question.correct}</strong>
-                        </div>
+                        <span
+                          className={`rounded-lg px-3 py-2 font-medium ${
+                            question.status === "correct"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-red-100 text-red-600"
+                          }`}
+                        >
+                          {question.status === "correct" ? "Lựa chọn đúng" : "Lựa chọn sai"}
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
               ))}
+
+              <div className="py-4">
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      examState?.textAnswer?.trim().toLowerCase() === "initial cost"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-600"
+                    }`}
+                  >
+                    {examState?.textAnswer?.trim().toLowerCase() === "initial cost" ? (
+                      <Check size={15} />
+                    ) : (
+                      <X size={15} />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-gray-800">
+                      Câu 7. The grants helped building owners pay the ______ of a green roof.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                      <div className="rounded-lg bg-gray-50 px-3 py-2">
+                        <span className="text-gray-500">Bạn chọn:</span>{" "}
+                        <strong>{examState?.textAnswer?.trim() || "Chưa trả lời"}</strong>
+                      </div>
+                      <span
+                        className={`rounded-lg px-3 py-2 font-medium ${
+                          examState?.textAnswer?.trim().toLowerCase() === "initial cost"
+                            ? "bg-green-100 text-green-700"
+                            : "bg-red-100 text-red-600"
+                        }`}
+                      >
+                        {examState?.textAnswer?.trim().toLowerCase() === "initial cost"
+                          ? "Lựa chọn đúng"
+                          : "Lựa chọn sai"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -198,18 +247,25 @@ export default function ResultPage() {
             </div>
 
             <Link
-              to="/review/1"
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium hover:bg-gray-100"
+              to={`/review/${attemptId ?? "1"}`}
+              state={{
+                answers: submittedAnswers,
+                textAnswer: examState?.textAnswer,
+                elapsedSeconds,
+              }}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#062962] px-4 py-3 text-sm font-medium text-white hover:bg-[#041f49]"
+            >
+              <Eye size={16} />
+              Xem đáp án chi tiết
+            </Link>
+            <Link
+              to={`/exam/${attemptId ?? "1"}`}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium hover:bg-gray-100"
             >
               <RotateCcw size={16} />
               Làm lại bài thi
             </Link>
           </aside>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
-          <Clock3 size={14} />
-          Hoàn thành lúc 10:55
         </div>
       </div>
     </div>
