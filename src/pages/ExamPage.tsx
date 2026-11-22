@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Highlighter, NotebookPen } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
+import { testService } from "@/services/testService";
 
 export default function ExamPage() {
   const navigate = useNavigate();
