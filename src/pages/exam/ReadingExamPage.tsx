@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import {useExamAutosave} from '@/hooks/useExamAutosave';
 import attemptService from '@/services/attemptService';
 
 const sanitizeText = (text: string) => {
@@ -25,6 +26,13 @@ export default function ReadingExamPage() {
   const [timeLeft, setTimeLeft] = useState(3600);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // AutoSave
+  const { save, disable } = useExamAutosave(attemptId, () => ({
+  timeSpentSeconds: (test?.durationMinutes ?? 60) * 60 - timeLeft,
+  currentPartNo: activePartIndex + 1,
+  answers: Object.entries(answers).map(([qId, val]) => ({ questionId: qId, answerText: val })),
+}));
+
   // 1. Khởi tạo đề thi từ API
   useEffect(() => {
     if (!testId) {
@@ -40,12 +48,14 @@ export default function ReadingExamPage() {
         setAttemptId(currentAttemptId);
 
         const contentRes: any = await attemptService.getExamContent(currentAttemptId);
+        const data = contentRes.data || contentRes;
         const testData = contentRes.data?.test || contentRes.test;
         setTest(testData);
 
         if (testData?.durationMinutes) {
-          setTimeLeft(testData.durationMinutes * 60);
+          setTimeLeft(testData.durationMinutes * 60 - (data.timeSpentSeconds ?? 0));
         }
+        setActivePartIndex(Math.max(0, (data.currentPartNo ?? 1) - 1));
 
         const saved = contentRes.data?.savedAnswers || contentRes.savedAnswers;
         if (Array.isArray(saved)) {
@@ -93,6 +103,7 @@ export default function ReadingExamPage() {
         timeSpentSeconds: totalSeconds - timeLeft,
         answers: answerList,
       });
+      disable();
 
       const finalId = res.data?.attemptId || res.attemptId || attemptId;
       navigate(`/result/${finalId}`);
@@ -104,11 +115,12 @@ export default function ReadingExamPage() {
     }
   };
 
-  const handleExit = () => {
-    if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
-      navigate('/tests');
-    }
-  };
+  const handleExit = async () => {
+  if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
+    await save();
+    navigate('/tests');
+  }
+};
 
   if (!test) {
     return (

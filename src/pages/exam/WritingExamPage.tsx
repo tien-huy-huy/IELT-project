@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useExamAutosave } from '@/hooks/useExamAutosave';
 import attemptService from '@/services/attemptService';
 
 const formatTimer = (seconds: number) => {
@@ -25,6 +26,15 @@ export default function WritingExamPage() {
   const [timeLeft, setTimeLeft] = useState(3600);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const { save, disable } = useExamAutosave(attemptId, () => ({
+    timeSpentSeconds: (test?.durationMinutes ?? 60) * 60 - timeLeft,
+    currentPartNo: activeTaskIndex + 1,
+    answers: [
+      { questionId: questionIds[0], answerText: essays[0] },
+      { questionId: questionIds[1], answerText: essays[1] },
+    ],
+  }));
+
   // 1. Khởi tạo đề thi từ API
   useEffect(() => {
     if (!testId) {
@@ -43,9 +53,11 @@ export default function WritingExamPage() {
         const testData = contentRes.data?.test || contentRes.test;
         setTest(testData);
 
+        const d = contentRes.data ?? contentRes;
         if (testData?.durationMinutes) {
-          setTimeLeft(testData.durationMinutes * 60);
+          setTimeLeft(testData.durationMinutes * 60 - (d.timeSpentSeconds ?? 0));
         }
+        setActiveTaskIndex(Math.max(0, (d.currentPartNo ?? 1) - 1));
 
         // Lấy ID câu hỏi từ Part 1 & Part 2
         const p1 = testData?.parts?.[0];
@@ -97,6 +109,7 @@ export default function WritingExamPage() {
         timeSpentSeconds: totalSeconds - timeLeft,
         answers,
       });
+      disable();
 
       const finalId = res.data?.attemptId || res.attemptId || attemptId;
       navigate(`/exam/writing/result/${finalId}`);
@@ -108,11 +121,12 @@ export default function WritingExamPage() {
     }
   };
 
-  const handleExit = () => {
-    if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
-      navigate('/tests');
-    }
-  };
+  const handleExit = async () => {
+  if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
+    await save();
+    navigate('/tests');
+  }
+};
 
   if (!test) {
     return (
@@ -173,17 +187,15 @@ export default function WritingExamPage() {
         <div className="flex border rounded-lg bg-gray-100 overflow-hidden">
           <button
             onClick={() => setActiveTaskIndex(0)}
-            className={`flex-1 py-3 px-4 text-center text-sm font-bold border-r ${
-              activeTaskIndex === 0 ? 'bg-[#062962] text-white' : 'text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`flex-1 py-3 px-4 text-center text-sm font-bold border-r ${activeTaskIndex === 0 ? 'bg-[#062962] text-white' : 'text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Task 1 · Report (Tối thiểu 150 từ)
           </button>
           <button
             onClick={() => setActiveTaskIndex(1)}
-            className={`flex-1 py-3 px-4 text-center text-sm font-bold ${
-              activeTaskIndex === 1 ? 'bg-[#062962] text-white' : 'text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`flex-1 py-3 px-4 text-center text-sm font-bold ${activeTaskIndex === 1 ? 'bg-[#062962] text-white' : 'text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Task 2 · Essay (Tối thiểu 250 từ)
           </button>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useExamAutosave } from '@/hooks/useExamAutosave';
 import attemptService from '@/services/attemptService';
 
 const sanitizeText = (text: string) => {
@@ -25,6 +26,13 @@ export default function ListeningExamPage() {
   const [timeLeft, setTimeLeft] = useState(1800);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // AutoSave
+  const { save, disable } = useExamAutosave(attemptId, () => ({
+    timeSpentSeconds: (test?.durationMinutes ?? 30) * 60 - timeLeft,
+    currentPartNo: activePartIndex + 1,
+    answers: Object.entries(answers).map(([qId, val]) => ({ questionId: qId, answerText: val })),
+  }));
+
   // 1. Khởi tạo bài thi từ API
   useEffect(() => {
     if (!testId) {
@@ -43,9 +51,11 @@ export default function ListeningExamPage() {
         const testData = contentRes.data?.test || contentRes.test;
         setTest(testData);
 
+        const d = contentRes.data ?? contentRes;
         if (testData?.durationMinutes) {
-          setTimeLeft(testData.durationMinutes * 60);
+          setTimeLeft(testData.durationMinutes * 60 - (d.timeSpentSeconds ?? 0));
         }
+        setActivePartIndex(Math.max(0, (d.currentPartNo ?? 1) - 1));
 
         const saved = contentRes.data?.savedAnswers || contentRes.savedAnswers;
         if (Array.isArray(saved)) {
@@ -93,6 +103,7 @@ export default function ListeningExamPage() {
         timeSpentSeconds: totalSeconds - timeLeft,
         answers: answerList,
       });
+      disable();
 
       const finalId = res.data?.attemptId || res.attemptId || attemptId;
       navigate(`/exam/listening/result/${finalId}`);
@@ -104,8 +115,9 @@ export default function ListeningExamPage() {
     }
   };
 
-  const handleExit = () => {
+  const handleExit = async () => {
     if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
+      await save();
       navigate('/tests');
     }
   };
@@ -178,11 +190,10 @@ export default function ListeningExamPage() {
               <button
                 key={part.id || idx}
                 onClick={() => setActivePartIndex(idx)}
-                className={`flex-1 py-3 px-4 text-center text-sm font-bold border-r last:border-r-0 ${
-                  activePartIndex === idx
+                className={`flex-1 py-3 px-4 text-center text-sm font-bold border-r last:border-r-0 ${activePartIndex === idx
                     ? 'bg-[#062962] text-white'
                     : 'text-gray-700 hover:bg-gray-200'
-                }`}
+                  }`}
               >
                 Part {part.partNo || idx + 1}
               </button>
@@ -240,11 +251,10 @@ export default function ListeningExamPage() {
                             {q.options.map((opt: any) => (
                               <label
                                 key={opt.label}
-                                className={`flex items-center gap-2 p-2.5 border rounded cursor-pointer text-xs ${
-                                  answers[q.id] === opt.label
+                                className={`flex items-center gap-2 p-2.5 border rounded cursor-pointer text-xs ${answers[q.id] === opt.label
                                     ? 'bg-blue-50 border-[#062962] font-semibold text-[#062962]'
                                     : 'border-gray-200 hover:bg-gray-50 text-gray-700'
-                                }`}
+                                  }`}
                               >
                                 <input
                                   type="radio"
@@ -296,11 +306,10 @@ export default function ListeningExamPage() {
                   <button
                     key={q.id}
                     onClick={() => setActivePartIndex(q.partIndex)}
-                    className={`h-8 rounded text-xs font-semibold border ${
-                      isAnswered
+                    className={`h-8 rounded text-xs font-semibold border ${isAnswered
                         ? 'bg-[#062962] text-white border-[#062962]'
                         : 'border-gray-200 text-gray-700 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     {q.questionNo}
                   </button>

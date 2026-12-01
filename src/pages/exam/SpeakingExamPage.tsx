@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useExamAutosave } from '@/hooks/useExamAutosave';
 import attemptService from '@/services/attemptService';
 
 const formatTimer = (seconds: number) => {
@@ -31,6 +32,14 @@ export default function SpeakingExamPage() {
   const chunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<any>(null);
 
+  const { save, disable } = useExamAutosave(attemptId, () => ({
+    timeSpentSeconds: (test?.durationMinutes ?? 15) * 60 - timeLeft,
+    currentPartNo: questions[activeQuestionIndex]?.partNo ?? 1,
+    answers: Object.entries(recordings)
+      .filter(([, url]) => !url.startsWith('blob:')) // skip temporary local recordings
+      .map(([qId, url]) => ({ questionId: qId, audioUrl: url })),
+  }));
+
   // 1. Khởi tạo đề thi từ API
   useEffect(() => {
     if (!testId) {
@@ -49,9 +58,12 @@ export default function SpeakingExamPage() {
         const testData = contentRes.data?.test || contentRes.test;
         setTest(testData);
 
+        const d = contentRes.data ?? contentRes;
         if (testData?.durationMinutes) {
-          setTimeLeft(testData.durationMinutes * 60);
+          setTimeLeft(testData.durationMinutes * 60 - (d.timeSpentSeconds ?? 0));
         }
+        setActiveQuestionIndex(Math.max(0, (d.currentPartNo ?? 1) - 1));
+
 
         const loadedQuestions: any[] = [];
         testData?.parts?.forEach((p: any) => {
@@ -168,6 +180,8 @@ export default function SpeakingExamPage() {
         timeSpentSeconds: totalSeconds - timeLeft,
         answers,
       });
+      disable();
+
       const finalId = res.data?.attemptId || res.attemptId || attemptId;
       navigate(`/exam/speaking/result/${finalId}`);
     } catch (err) {
@@ -177,6 +191,13 @@ export default function SpeakingExamPage() {
       setIsSubmitting(false);
     }
   };
+
+  const handleExit = async () => {
+  if (window.confirm('Bạn có chắc chắn muốn thoát bài thi?')) {
+    await save();
+    navigate('/tests');
+  }
+};
 
   if (!test || questions.length === 0) {
     return <div className="min-h-screen flex items-center justify-center text-sm text-gray-500">Đang tải đề thi Speaking...</div>;
@@ -204,7 +225,7 @@ export default function SpeakingExamPage() {
         </div>
         <div className="flex items-center gap-4">
           <div className="text-xl font-bold text-[#062962] tabular-nums">{formatTimer(timeLeft)}</div>
-          <button onClick={() => window.confirm('Bạn muốn thoát?') && navigate('/tests')} className="px-3.5 py-1.5 border border-gray-300 rounded text-xs font-semibold text-gray-700 hover:bg-gray-100">
+          <button onClick={handleExit} className="px-3.5 py-1.5 border border-gray-300 rounded text-xs font-semibold text-gray-700 hover:bg-gray-100">
             Thoát bài thi
           </button>
           <button onClick={handleSubmit} className="px-4 py-1.5 bg-[#062962] text-white rounded text-xs font-semibold hover:bg-[#093a85]">
