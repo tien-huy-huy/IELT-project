@@ -11,6 +11,7 @@ interface ResultQuestionItem {
   userAnswer: string;
   correctAnswer: string;
   isCorrect: boolean;
+  isAnswered: boolean;
 }
 
 export default function ListeningResultPage() {
@@ -21,6 +22,7 @@ export default function ListeningResultPage() {
   const [accuracyVal, setAccuracyVal] = useState(0);
   const [timeSpentText, setTimeSpentText] = useState('--:--');
   const [testTitle, setTestTitle] = useState('Listening Test');
+  const [category, setCategory] = useState('');
   const [testId, setTestId] = useState('1');
   const [selectedPartFilter, setSelectedPartFilter] = useState<number | 'ALL'>('ALL');
   const [isLoading, setIsLoading] = useState(true);
@@ -43,6 +45,7 @@ export default function ListeningResultPage() {
           if (data.timeSpentFormatted) setTimeSpentText(data.timeSpentFormatted);
           if (data.test?.title) setTestTitle(data.test.title);
           if (data.test?.id) setTestId(String(data.test.id));
+          if (data.test?.category) setCategory(data.test.category);
           if (Array.isArray(data.listeningQuestions)) {
             setResults(data.listeningQuestions);
           }
@@ -80,6 +83,9 @@ export default function ListeningResultPage() {
   const totalQuestions = results.length;
   const correctCount = results.filter((q) => q.isCorrect).length;
   const incorrectCount = totalQuestions - correctCount;
+  const skippedCount = results.filter((q) => !q.isAnswered).length;
+  const partNumbers = Array.from(new Set(results.map((q) => q.partNo))).sort((a, b) => a - b);
+  const categoryLabel = category === 'GENERAL_TRAINING' ? 'IELTS General Training' : category === 'ACADEMIC' ? 'IELTS Academic' : 'IELTS';
 
   // Lọc câu theo part
   const displayQuestions =
@@ -106,7 +112,7 @@ export default function ListeningResultPage() {
               Kết quả bài thi Listening
             </h1>
             <p className="text-sm text-[#697586]">
-              IELTS Academic · {testTitle}
+              {categoryLabel} · {testTitle}
             </p>
           </div>
 
@@ -213,14 +219,14 @@ export default function ListeningResultPage() {
                   <div className="flex flex-col text-xs text-right">
                     <span className="text-[#697586]">Bạn chọn:</span>
                     <span
-                      className={`font-semibold ${q.isCorrect ? 'text-emerald-700' : 'text-red-600 line-through'
+                      className={`font-semibold ${q.isCorrect ? 'text-emerald-700' : !q.isAnswered ? 'text-gray-400 italic' : 'text-red-600 line-through'
                         }`}
                     >
-                      {q.userAnswer || '(Bỏ qua)'}
+                      {q.userAnswer ? q.userAnswer : '(Bỏ qua)'}
                     </span>
                   </div>
 
-                  {!q.isCorrect && (
+                  {(!q.isCorrect) && (
                     <div className="flex flex-col text-xs text-right">
                       <span className="text-[#697586]">Đáp án đúng:</span>
                       <span className="font-semibold text-emerald-700">
@@ -233,7 +239,7 @@ export default function ListeningResultPage() {
                     {q.isCorrect ? (
                       <Check className="w-5 h-5 text-emerald-600" />
                     ) : (
-                      <X className="w-5 h-5 text-red-500" />
+                      <X className={`w-5 h-5 ${q.isAnswered ? 'text-red-500' : 'text-gray-400'}`} />
                     )}
                   </div>
                 </div>

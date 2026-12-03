@@ -10,6 +10,7 @@ type QuestionReviewItem = {
   correct: string;
   status: "correct" | "wrong" | "skipped";
 };
+const QUESTION_LABEL = "Câu";
 
 export default function ResultPage() {
   const navigate = useNavigate();
@@ -45,6 +46,19 @@ export default function ResultPage() {
         const data = res?.data || res;
         setResultData(data);
 
+        // Danh sách câu hỏi (đã gồm cả câu bỏ trống) lấy trực tiếp từ kết quả
+        if (Array.isArray(data?.questions)) {
+          setQuestions(
+            data.questions.map((q: any): QuestionReviewItem => ({
+              id: q.qNo,
+              content: q.questionSummary || `${QUESTION_LABEL} ${q.qNo}`,
+              answer: q.userAnswer || "",
+              correct: q.correctAnswer || "",
+              status: !q.isAnswered ? "skipped" : q.isCorrect ? "correct" : "wrong",
+            })),
+          );
+        }
+
         // Nếu là Listening, Speaking, Writing thì chuyển đúng trang chuyên biệt
         const skill = (data?.test?.skill || "").toUpperCase();
         if (skill === "LISTENING") {
@@ -59,35 +73,6 @@ export default function ResultPage() {
       .finally(() => {
         if (isMounted) setIsLoading(false);
       });
-
-    // 2. Lấy chi tiết câu hỏi (GET /attempts/:id/review)
-    attemptService
-      .getReview(attemptId)
-      .then((res: any) => {
-        if (!isMounted) return;
-        const data = res?.data || res;
-        if (Array.isArray(data?.parts)) {
-          const list: QuestionReviewItem[] = [];
-          data.parts.forEach((part: any) => {
-            part.questionGroups?.forEach((group: any) => {
-              group.questions?.forEach((q: any) => {
-                const statusStr = (q.status || "").toLowerCase();
-                list.push({
-                  id: q.questionNo,
-                  content: q.stem || `Câu hỏi ${q.questionNo}`,
-                  answer: q.userAnswer || "Chưa trả lời",
-                  correct: Array.isArray(q.correctAnswers) ? q.correctAnswers.join(" / ") : (q.correctAnswers || ""),
-                  status: statusStr === "correct" ? "correct" : statusStr === "skipped" ? "skipped" : "wrong",
-                });
-              });
-            });
-          });
-          if (list.length > 0) {
-            setQuestions(list);
-          }
-        }
-      })
-      .catch(() => {});
 
     return () => {
       isMounted = false;
@@ -109,12 +94,12 @@ export default function ResultPage() {
   }
 
   // Thông tin bài thi
-  const examTitle = resultData?.test?.title || "IELTS Reading Test";
-  const timeText = resultData?.timeSpentFormatted || "00:00";
-  const bandScore = resultData?.bandScore != null ? String(resultData.bandScore) : "0";
-  const correctCount = resultData?.correctCount ?? questions.filter((q) => q.status === "correct").length;
-  const wrongCount = resultData?.incorrectCount ?? questions.filter((q) => q.status === "wrong").length;
-  const unansweredCount = resultData?.skippedCount ?? (questions.length - correctCount - wrongCount);
+  const examTitle = resultData?.test?.title || "";
+  const timeText = resultData?.timeSpentFormatted || "--:--";
+  const bandScore = resultData?.bandScore != null ? String(resultData.bandScore) : "--";
+  const correctCount = questions.filter((q) => q.status === "correct").length;
+  const wrongCount = questions.filter((q) => q.status === "wrong").length;
+  const unansweredCount = questions.filter((q) => q.status === "skipped").length;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -122,7 +107,7 @@ export default function ResultPage() {
         {/* Header */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm text-gray-500">Kết quả bài thi</p>
+            <p className="text-sm text-gray-500">Kết quả bài thi Reading</p>
             <h1 className="mt-1 text-xl font-bold text-gray-800 sm:text-2xl">{examTitle}</h1>
           </div>
           <Link
@@ -136,7 +121,7 @@ export default function ResultPage() {
         {/* Thống kê kết quả */}
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <div className="min-h-28 rounded-2xl border border-gray-200 bg-[#062962] p-5 text-center flex flex-col items-center justify-center">
-            <p className="text-sm text-white">Điểm ước tính</p>
+            <p className="text-sm text-white">Band Score</p>
             <p className="mt-3 text-3xl font-bold text-white">Band {bandScore}</p>
           </div>
           <div className="min-h-28 rounded-2xl border border-gray-200 bg-white p-5 text-center flex flex-col items-center justify-center">
@@ -167,7 +152,7 @@ export default function ResultPage() {
                   <Check size={14} className="text-green-600" /> Đúng
                 </span>
                 <span className="flex items-center gap-1">
-                  <X size={14} className="text-red-500" /> Sai / Bỏ qua
+                  <X size={14} className="text-red-500" /> Sai · <X size={14} className="text-gray-400" /> Bỏ qua
                 </span>
               </div>
             </div>
@@ -181,10 +166,11 @@ export default function ResultPage() {
             <div className="divide-y divide-gray-200">
               {questions.map((question) => {
                 const isCorrect = question.status === "correct";
+                const isSkipped = question.status === "skipped";
                 return (
                   <div key={question.id} className="py-4 first:pt-0">
                     <div className="flex items-start gap-3">
-                      <span className={`shrink-0 pt-0.5 ${isCorrect ? "text-green-600" : "text-red-500"}`}>
+                      <span className={`shrink-0 pt-0.5 ${isCorrect ? "text-green-600" : isSkipped ? "text-gray-400" : "text-red-500"}`}>
                         {isCorrect ? <Check size={18} /> : <X size={18} />}
                       </span>
 
@@ -195,16 +181,18 @@ export default function ResultPage() {
                         <div className="mt-2 flex flex-wrap items-center gap-4 text-sm">
                           <span>
                             <span className="text-gray-500">Bạn chọn:</span>{" "}
-                            <strong className="text-gray-800">{question.answer}</strong>
+                            <strong className={isSkipped ? "text-gray-400 italic" : "text-gray-800"}>
+                              {isSkipped ? "(Chưa trả lời)" : question.answer}
+                            </strong>
                           </span>
-                          {question.correct && (
+                          {!isCorrect && question.correct && (
                             <span>
                               <span className="text-gray-500">Đáp án đúng:</span>{" "}
                               <strong className="text-green-600">{question.correct}</strong>
                             </span>
                           )}
-                          <span className={`font-semibold ${isCorrect ? "text-green-600" : "text-red-500"}`}>
-                            {isCorrect ? "Lựa chọn đúng" : "Lựa chọn sai"}
+                          <span className={`font-semibold ${isCorrect ? "text-green-600" : isSkipped ? "text-gray-500" : "text-red-500"}`}>
+                            {isCorrect ? "Lựa chọn đúng" : isSkipped ? "Bỏ qua" : "Lựa chọn sai"}
                           </span>
                         </div>
                       </div>
@@ -219,17 +207,16 @@ export default function ResultPage() {
           <aside className="h-fit rounded-2xl border border-gray-200 bg-white p-4">
             <h3 className="mb-3 font-bold text-gray-800">Danh sách câu hỏi</h3>
             <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
-              {Array.from({ length: Math.max(40, questions.length) }, (_, index) => {
-                const id = index + 1;
-                const item = questions.find((q) => q.id === id);
+              {questions.map((item) => {
+                const id = item.id;
 
                 return (
                   <div
                     key={id}
                     className={`aspect-square flex items-center justify-center rounded-lg border text-xs font-medium ${
-                      item?.status === "correct"
+                      item.status === "correct"
                         ? "border-green-200 bg-green-100 text-green-700"
-                        : item?.status === "wrong"
+                        : item.status === "wrong"
                         ? "border-red-200 bg-red-100 text-red-600"
                         : "border-gray-200 text-gray-500"
                     }`}
@@ -241,15 +228,15 @@ export default function ResultPage() {
             </div>
 
             <Link
-              to={`/review/${attemptId ?? "1"}`}
+              to={`/review/${attemptId}`}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#062962] px-4 py-3 text-sm font-medium text-white hover:bg-[#041f49]"
             >
               <Eye size={16} /> Xem giải thích chi tiết
             </Link>
             <Link
               to={
-                resultData?.testId
-                  ? `/exam/${(resultData?.test?.skill || "reading").toLowerCase()}?testId=${resultData.testId}`
+                resultData?.test?.id
+                  ? `/exam/${(resultData?.test?.skill || "reading").toLowerCase()}?testId=${resultData.test.id}`
                   : "/tests"
               }
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium hover:bg-gray-100"

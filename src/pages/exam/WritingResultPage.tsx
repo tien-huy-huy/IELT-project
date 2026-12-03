@@ -1,32 +1,35 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { RotateCcw, ArrowLeft, CheckCircle2, FileText, Sparkles } from 'lucide-react';
+import { RotateCcw, ArrowLeft, CheckCircle2, FileText } from 'lucide-react';
 import attemptService from '@/services/attemptService';
 
+// Dữ liệu trả về từ GET /attempts/:id/result -> writingReviews[]
 interface TaskReviewData {
-  taskNo: 1 | 2;
-  title: string;
-  taskType: string;
+  taskNo: number;
+  taskTitle: string;
+  prompt?: string;
   wordCount: number;
+  minWordsRequired: number;
   bandScore: number;
-  criteria: {
-    taskAchievement: number;
-    coherence: number;
-    lexical: number;
-    grammar: number;
-  };
+  isAnswered: boolean;
+  criteriaScores: {
+    taskAchievement?: number;
+    coherenceCohesion?: number;
+    lexicalResource?: number;
+    grammaticalRange?: number;
+  } | null;
   feedback: any;
   userEssay: string;
-  sampleEssay: string;
 }
 
 export default function WritingResultPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<1 | 2>(1);
+  const [activeTab, setActiveTab] = useState<number>(1);
   const [overallBand, setOverallBand] = useState('--');
-  const [testTitle, setTestTitle] = useState('Writing Test');
-  const [testId, setTestId] = useState('35');
+  const [testTitle, setTestTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [testId, setTestId] = useState('');
   const [reviews, setReviews] = useState<TaskReviewData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -46,6 +49,7 @@ export default function WritingResultPage() {
           if (data.bandScore !== undefined) setOverallBand(String(data.bandScore));
           if (data.test?.title) setTestTitle(data.test.title);
           if (data.test?.id) setTestId(String(data.test.id));
+          if (data.test?.category) setCategory(String(data.test.category));
           if (Array.isArray(data.writingReviews)) {
             setReviews(data.writingReviews);
           }
@@ -136,12 +140,13 @@ export default function WritingResultPage() {
               Kết quả bài thi Writing
             </h1>
             <p className="text-sm text-[#697586]">
-              IELTS Academic · {testTitle}
+              {category === 'GENERAL_TRAINING' ? 'IELTS General Training' : category === 'ACADEMIC' ? 'IELTS Academic' : 'IELTS'} · {testTitle}
             </p>
           </div>
 
           <button
             type="button"
+            disabled={!testId}
             onClick={() => navigate(`/exam/writing?testId=${testId}`)}
             className="h-10 px-4 bg-[#062962] hover:bg-[#0b3b84] text-white rounded-[6px] text-sm font-semibold transition cursor-pointer flex items-center gap-2"
           >
@@ -159,14 +164,14 @@ export default function WritingResultPage() {
 
           <div className="bg-white border border-[#dfe5ee] rounded-[10px] p-5 flex flex-col gap-1">
             <span className="text-xs text-[#697586] font-medium">Task 1 Band</span>
-            <span className="text-3xl font-extrabold text-[#202d40]">{reviews[0]?.bandScore || '--'}</span>
-            <span className="text-[11px] text-[#697586]">{reviews[0]?.wordCount || 0} từ (≥ 150 từ)</span>
+            <span className="text-3xl font-extrabold text-[#202d40]">{reviews[0]?.isAnswered ? reviews[0].bandScore : '--'}</span>
+            <span className="text-[11px] text-[#697586]">{reviews[0]?.wordCount || 0} từ (≥ {reviews[0]?.minWordsRequired ?? 150} từ)</span>
           </div>
 
           <div className="bg-white border border-[#dfe5ee] rounded-[10px] p-5 flex flex-col gap-1">
             <span className="text-xs text-[#697586] font-medium">Task 2 Band</span>
-            <span className="text-3xl font-extrabold text-[#202d40]">{reviews[1]?.bandScore || '--'}</span>
-            <span className="text-[11px] text-[#697586]">{reviews[1]?.wordCount || 0} từ (≥ 250 từ)</span>
+            <span className="text-3xl font-extrabold text-[#202d40]">{reviews[1]?.isAnswered ? reviews[1].bandScore : '--'}</span>
+            <span className="text-[11px] text-[#697586]">{reviews[1]?.wordCount || 0} từ (≥ {reviews[1]?.minWordsRequired ?? 250} từ)</span>
           </div>
 
           <div className="bg-white border border-[#dfe5ee] rounded-[10px] p-5 flex flex-col gap-1">
@@ -191,9 +196,9 @@ export default function WritingResultPage() {
                       : 'border-transparent text-[#697586] hover:text-[#202d40]'
                   }`}
                 >
-                  <span>{r.title}</span>
+                  <span>{r.taskTitle}</span>
                   <span className="text-xs px-2 py-0.5 rounded bg-[#eaf1fc] text-[#062962]">
-                    Band {r.bandScore}
+                    {r.isAnswered ? `Band ${r.bandScore}` : 'Bỏ trống'}
                   </span>
                 </button>
               ))}
@@ -201,26 +206,26 @@ export default function WritingResultPage() {
 
             {currentReview && (
               <div className="p-6 md:p-8 flex flex-col gap-8">
-                {currentReview.criteria && (
+                {currentReview.isAnswered && currentReview.criteriaScores && (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="p-4 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] flex flex-col gap-1">
                       <span className="text-[11px] text-[#697586] font-semibold">Task Response (TR)</span>
-                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteria.taskAchievement}</span>
+                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteriaScores.taskAchievement}</span>
                       <span className="text-[10px] text-[#647080]">Đáp ứng yêu cầu đề bài</span>
                     </div>
                     <div className="p-4 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] flex flex-col gap-1">
                       <span className="text-[11px] text-[#697586] font-semibold">Coherence & Cohesion (CC)</span>
-                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteria.coherence}</span>
+                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteriaScores.coherenceCohesion}</span>
                       <span className="text-[10px] text-[#647080]">Tính mạch lạc & liên kết</span>
                     </div>
                     <div className="p-4 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] flex flex-col gap-1">
                       <span className="text-[11px] text-[#697586] font-semibold">Lexical Resource (LR)</span>
-                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteria.lexical}</span>
+                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteriaScores.lexicalResource}</span>
                       <span className="text-[10px] text-[#647080]">Vốn từ vựng sử dụng</span>
                     </div>
                     <div className="p-4 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] flex flex-col gap-1">
                       <span className="text-[11px] text-[#697586] font-semibold">Grammatical Range (GRA)</span>
-                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteria.grammar}</span>
+                      <span className="text-2xl font-bold text-[#062962]">{currentReview.criteriaScores.grammaticalRange}</span>
                       <span className="text-[10px] text-[#647080]">Độ chính xác ngữ pháp</span>
                     </div>
                   </div>
@@ -238,6 +243,12 @@ export default function WritingResultPage() {
                   </div>
                 )}
 
+                {!currentReview.isAnswered && (
+                  <div className="p-5 bg-gray-50 border border-gray-200 rounded-[10px] text-sm text-gray-500 text-center">
+                    Bạn chưa làm {currentReview.taskTitle} (bỏ trống).
+                  </div>
+                )}
+
                 {currentReview.userEssay && (
                   <div className="flex flex-col gap-2">
                     <h3 className="text-sm font-bold text-[#202d40] flex items-center gap-2">
@@ -250,17 +261,6 @@ export default function WritingResultPage() {
                   </div>
                 )}
 
-                {currentReview.sampleEssay && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-sm font-bold text-emerald-800 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-emerald-600" />
-                      <span>Bài viết mẫu tham khảo (Band 8.0+)</span>
-                    </h3>
-                    <div className="p-5 bg-[#f0fdf4] border border-emerald-200 rounded-[8px] text-xs leading-relaxed text-[#166534] whitespace-pre-line font-serif">
-                      {currentReview.sampleEssay}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>

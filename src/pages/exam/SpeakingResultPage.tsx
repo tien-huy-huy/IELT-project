@@ -14,6 +14,7 @@ interface SpeakingPartReview {
     bandScore: number;
     audioUrl?: string;
     transcript?: string;
+    isAnswered: boolean;
   }[];
 }
 
@@ -25,8 +26,9 @@ export default function SpeakingResultPage() {
   const [lexical, setLexical] = useState<number | string>('--');
   const [grammar, setGrammar] = useState<number | string>('--');
   const [pronunciation, setPronunciation] = useState<number | string>('--');
-  const [testTitle, setTestTitle] = useState('Speaking Test');
-  const [testId, setTestId] = useState('134');
+  const [testTitle, setTestTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [testId, setTestId] = useState('');
   const [reviews, setReviews] = useState<SpeakingPartReview[]>([]);
 
   // Lấy dữ liệu kết quả chấm từ API (GET /attempts/:id/result theo api.md)
@@ -41,6 +43,7 @@ export default function SpeakingResultPage() {
           if (data.bandScore !== undefined) setBandScore(String(data.bandScore));
           if (data.test?.title) setTestTitle(data.test.title);
           if (data.test?.id) setTestId(String(data.test.id));
+          if (data.test?.category) setCategory(String(data.test.category));
           if (data.criteria) {
             if (data.criteria.fluency !== undefined) setFluency(data.criteria.fluency);
             if (data.criteria.lexical !== undefined) setLexical(data.criteria.lexical);
@@ -108,12 +111,13 @@ export default function SpeakingResultPage() {
               Kết quả bài thi Speaking
             </h1>
             <p className="text-sm text-[#697586]">
-              IELTS Academic · {testTitle}
+              {category === 'GENERAL_TRAINING' ? 'IELTS General Training' : category === 'ACADEMIC' ? 'IELTS Academic' : 'IELTS'} · {testTitle}
             </p>
           </div>
 
           <button
             type="button"
+            disabled={!testId}
             onClick={() => navigate(`/exam/speaking?testId=${testId}`)}
             className="h-10 px-4 bg-[#062962] hover:bg-[#0b3b84] text-white rounded-[6px] text-sm font-semibold transition cursor-pointer flex items-center gap-2"
           >
@@ -166,7 +170,7 @@ export default function SpeakingResultPage() {
                   {part.partTitle}
                 </h2>
                 <span className="text-xs text-[#697586] font-medium">
-                  {part.questions?.length || 0} câu trả lời
+                  {part.questions?.filter((q) => q.isAnswered).length || 0}/{part.questions?.length || 0} câu đã trả lời
                 </span>
               </div>
 
@@ -189,9 +193,15 @@ export default function SpeakingResultPage() {
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0">
-                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded text-xs font-bold">
-                          Band {q.bandScore}
-                        </span>
+                        {q.isAnswered ? (
+                          <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded text-xs font-bold">
+                            Band {q.bandScore}
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 bg-gray-100 text-gray-500 border border-gray-200 rounded text-xs font-bold">
+                            Bỏ qua
+                          </span>
+                        )}
 
                         {q.audioUrl ? (
                           <audio
